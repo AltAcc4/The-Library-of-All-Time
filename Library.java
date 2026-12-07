@@ -598,6 +598,11 @@ class Screen extends JPanel implements ActionListener, Runnable {
         front.addActionListener(this);
         this.add(front);
 
+        shelfI.setText("0");
+        sectionI.setText("0");
+        indexI.setText("0");
+        idI.setText("0");
+
         // ALGORITHMS
         findAlg = () -> {
             // get and (if needed) correct page
@@ -664,14 +669,11 @@ class Screen extends JPanel implements ActionListener, Runnable {
             loadString(2, 1);
             BigInteger shelfNum = BigInteger.ZERO;
             int length = shelfI.getDocument().getLength();
-            System.out.println(length);
             int current = 0;
             String shelfITxt = "";
             while (current != length) {
-                System.out.println("unequal");
                 try {
                     if (length - current < 100000) {
-                        System.out.println("< 10000");
                         BigInteger shelfPart = new BigInteger(shelfI.getText(current, length - current));
                         shelfNum = shelfNum.multiply(BigInteger.TEN.pow(length - current)).add(shelfPart);
                         current += length - current;
@@ -679,7 +681,6 @@ class Screen extends JPanel implements ActionListener, Runnable {
                         BigInteger shelfPart = new BigInteger(shelfI.getText(current, 100000));
                         shelfNum = shelfNum.multiply(BigInteger.TEN.pow(100000)).add(shelfPart);
                         current += 100000;
-                        System.out.println(current);
                     }
                 } catch (Exception e) {
                     throw new IllegalArgumentException("Bad Location in Screen.searchAlg");
@@ -1039,7 +1040,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
 
 
 
-public class Library {
+public class Main {
     public static void main(String[] args) {
         Amount a = new Amount();
 
