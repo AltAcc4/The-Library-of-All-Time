@@ -12,8 +12,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 
 import java.awt.*;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.*;
 import javax.swing.*;
 
@@ -278,10 +276,6 @@ class Core {
         BigInteger sectionOffset = BigInteger.valueOf(sectionID).multiply(BOOKS_PER_SECTION);
         BigInteger bookOffset = BigInteger.valueOf(bookIndexSection);
 
-        // final number is 12800 (books per shelf) times the shelfID 
-        // plus 100 (books per section) times the sectionID (0 - 127)
-        // plus the bookIndexSection (0 - 99)
-
         return shelfOffset.add(sectionOffset).add(bookOffset);
     }
 
@@ -395,6 +389,69 @@ class Book {
     }
 }
 
+class CustomButton extends JButton {
+    private static final int CORNER_RADIUS = 20;
+
+    private Color base, hover, top;
+
+    public CustomButton(String text, int setupCase) {
+        super(text);
+
+        // colors
+        if (setupCase < 2) {
+            top = Color.BLACK;
+        }
+        if (setupCase < 1) {
+            base = new Color(208, 208, 208);
+            hover = new Color(192, 192, 192);
+        }
+        
+        // styling
+        setContentAreaFilled(false);
+        setFocusPainted(false);
+        setBorderPainted(false);
+        setOpaque(true);
+
+        // appearance
+        setBackground(base);
+        setForeground(top);
+        setCursor(new Cursor(Cursor.HAND_CURSOR));
+        setMargin(new Insets(10, 20, 10, 20));
+
+        // hover effect
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                setBackground(hover);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                setBackground(base);
+            }
+        });
+    }
+
+    public CustomButton(String text) {
+        this(text, 0);
+    }
+
+    public CustomButton(String text, Color base, Color hover) {
+        this.base = base;
+        this.hover = hover;
+
+        this(text, 1);
+    }
+
+    public CustomButton(String text, Color base, Color hover, Color top) {
+        this.base = base;
+        this.hover = hover;
+        this.top = top;
+
+        this(text, 2);
+    }
+}
+
 
 
 class Screen extends JPanel implements ActionListener, Runnable {
@@ -409,15 +466,15 @@ class Screen extends JPanel implements ActionListener, Runnable {
     private JScrollPane pane;
     private Book currentBook;
 
-    private JButton search, find, id;
+    private CustomButton search, findRand, id;
 
     private JTextArea shelfI, sectionI, indexI, pageI, findI, idI;
     private JScrollPane shelfPane, sectionPane, indexPane, pagePane, findPane, idPane;
-    private JButton shelfT, sectionT, indexT, pageT, findT, backT, idT;
+    private CustomButton shelfT, sectionT, indexT, pageT, findT, backT, idT;
 
-    private JButton forward, back;
-    private JButton backward, front;
-    private JButton copy, paste, clear;
+    private CustomButton forward, back;
+    private CustomButton backward, front;
+    private CustomButton copy, paste, clear;
 
     private boolean inMenu, inShelf, inID;
     private Font c12, c20;
@@ -515,89 +572,90 @@ class Screen extends JPanel implements ActionListener, Runnable {
         idPane.setVisible(false);
 
         // TOGGLES
-        shelfT = new JButton("Shelf");
+        shelfT = new CustomButton("Shelf");
         shelfT.setBounds(25, 30, 99, 30);
         shelfT.addActionListener(this);
         this.add(shelfT);
-        sectionT = new JButton("Section");
+        sectionT = new CustomButton("Section");
         sectionT.setBounds(25, 70, 99, 30);
         sectionT.addActionListener(this);
         this.add(sectionT);
-        indexT = new JButton("Index");
+        indexT = new CustomButton("Index");
         indexT.setBounds(25, 110, 99, 30);
         indexT.addActionListener(this);
         this.add(indexT);
-        pageT = new JButton("Page");
+        pageT = new CustomButton("Page");
         pageT.setBounds(25, 150, 99, 30);
         pageT.addActionListener(this);
         this.add(pageT);
-        findT = new JButton("Find");
+        findT = new CustomButton("Find");
         findT.setBounds(25, 190, 100, 30);
         findT.addActionListener(this);
         this.add(findT);
-        idT = new JButton("ID");
+        idT = new CustomButton("ID");
         idT.setBounds(25, 230, 100, 30);
         idT.addActionListener(this);
         this.add(idT);
         findT.setVisible(true);
-        backT = new JButton("Back");
+        backT = new CustomButton("Back");
         backT.setBounds(25, 310, 100, 30);
         backT.addActionListener(this);
         this.add(backT);
         backT.setVisible(false);
 
         // ACTION
-        search = new JButton("Search");
+        search = new CustomButton("Search");
         search.setBounds(25, 270, 99, 30);
         search.addActionListener(this);
         this.add(search);
         search.setVisible(true);
-        find = new JButton("Find");
-        find.setBounds(160, 30, 100, 30);
-        find.addActionListener(this);
-        this.add(find);
-        find.setVisible(false);
-        id = new JButton("Locate");
+        findRand = new CustomButton("Find (Random)");
+        findRand.setBounds(143, 30, 140, 30);
+        findRand.addActionListener(this);
+        this.add(findRand);
+        findRand.setVisible(false);
+        id = new CustomButton("Locate");
         id.setBounds(160, 30, 100, 30);
         id.addActionListener(this);
         this.add(id);
         id.setVisible(false);
 
-        copy = new JButton("Copy");
+        copy = new CustomButton("Copy");
         copy.setBounds(160, 30, 99, 30);
         copy.addActionListener(this);
         this.add(copy);
         copy.setVisible(false);
-        paste = new JButton("Paste");
+        paste = new CustomButton("Paste");
         paste.setBounds(160, 70, 99, 30);
         paste.addActionListener(this);
         this.add(paste);
         paste.setVisible(false);
-        clear = new JButton("Clear");
+        clear = new CustomButton("Clear");
         clear.setBounds(160, 110, 99, 30);
         clear.addActionListener(this);
         this.add(clear);
         clear.setVisible(false);
 
         // NAVIGATION
-        forward = new JButton(">");
-        forward.setBounds(160, 30, 55, 30);
+        forward = new CustomButton(">");
+        forward.setBounds(155, 30, 60, 30);
         forward.addActionListener(this);
         this.add(forward);
-        back = new JButton(">>");
-        back.setBounds(160, 70, 55, 30);
+        back = new CustomButton(">>");
+        back.setBounds(155, 70, 60, 30);
         back.addActionListener(this);
         this.add(back);
 
-        backward = new JButton("<");
-        backward.setBounds(215, 30, 55, 30);
+        backward = new CustomButton("<");
+        backward.setBounds(215, 30, 60, 30);
         backward.addActionListener(this);
         this.add(backward);
-        front = new JButton("<<");
-        front.setBounds(215, 70, 55, 30);
+        front = new CustomButton("<<");
+        front.setBounds(215, 70, 60, 30);
         front.addActionListener(this);
         this.add(front);
 
+        // MISC.
         shelfI.setText("0");
         sectionI.setText("0");
         indexI.setText("0");
@@ -839,7 +897,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
         else if (e.getSource() == search) {
             Thread searchThread = new Thread(searchAlg);
             searchThread.start();
-        } else if (e.getSource() == find) {
+        } else if (e.getSource() == findRand) {
             Thread findThread = new Thread(findAlg);
             findThread.start();
         } else if (e.getSource() == id) {
@@ -902,7 +960,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
             defaultVisible();
             findI.setVisible(true);
             findPane.setVisible(true);
-            find.setVisible(true);
+            findRand.setVisible(true);
 
             repaint();
         }
@@ -961,7 +1019,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
         findPane.setVisible(false);
         idPane.setVisible(false);
 
-        find.setVisible(false);
+        findRand.setVisible(false);
         id.setVisible(false);
         copy.setVisible(false);
         paste.setVisible(false);
@@ -1040,7 +1098,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
 
 
 
-public class Main {
+public class Library {
     public static void main(String[] args) {
         Amount a = new Amount();
 
