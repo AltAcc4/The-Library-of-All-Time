@@ -479,6 +479,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
 
     private CustomButton forward, back;
     private CustomButton backward, front;
+    private CustomButton pageRand;
     private CustomButton copy, paste, clear;
 
     private boolean inMenu, inShelf, inID;
@@ -670,6 +671,11 @@ class Screen extends JPanel implements ActionListener, Runnable {
         front.setBounds(215, 70, 70, 30);
         front.addActionListener(this);
         this.add(front);
+
+        pageRand = new CustomButton("Random");
+        pageRand.setBounds(145, 110, 140, 30);
+        pageRand.addActionListener(this);
+        this.add(pageRand);
 
         // MISC.
         shelfI.setText("0");
@@ -931,6 +937,12 @@ class Screen extends JPanel implements ActionListener, Runnable {
             repaint();
         }
 
+        else if (e.getSource() == pageRand) {
+            currentBook.setPage((int)(Math.random() * 410) + 1);
+            updatePage();
+            repaint();
+        }
+
         else if (e.getSource() == search) {
             Thread searchThread = new Thread(searchAlg);
             searchThread.start();
@@ -1041,6 +1053,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
             backward.setVisible(true);
             front.setVisible(true);
             back.setVisible(true);
+            pageRand.setVisible(true);
 
             backT.setVisible(false);
 
@@ -1058,6 +1071,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
         backward.setVisible(false);
         front.setVisible(false);
         back.setVisible(false);
+        pageRand.setVisible(false);
         
         backT.setVisible(true);
 
