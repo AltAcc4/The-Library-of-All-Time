@@ -681,22 +681,22 @@ class Screen extends JPanel implements ActionListener, Runnable {
         findAlg = () -> {
             // get and (if needed) correct page
             loadString(1, 1);
-            int page = -1;
+            int pageSet = -1;
             if (pageI.getText().equals("") || pageI.getText().equals("Page")) {
-                page = 1;
+                pageSet = 1;
             } else {
-                page = Integer.parseInt(pageI.getText());
+                pageSet = Integer.parseInt(pageI.getText());
             }
-            if (page < 1) {
-                page = 1;
-            } else if (page > 410) {
-                page = 410;
+            if (pageSet < 1) {
+                pageSet = 1;
+            } else if (pageSet > 410) {
+                pageSet = 410;
             }
 
             // check for valid length
             loadString(1, 2);
             if (findText.length() > 3200) {
-                throw new IllegalArgumentException("Screen.actionPerformed(ActionEvent).findITxt.length() is too large (>3200)");
+                throw new IllegalArgumentException("Screen.findAlg.findText.length() is too large (>3200)");
             }
 
             // get encrypted base-95 of string
@@ -709,8 +709,8 @@ class Screen extends JPanel implements ActionListener, Runnable {
 
             // replace text at location with text to find
             loadString(1, 5);
-            int location = encryptedBase95.mod(BigInteger.valueOf(10000)).mod(BigInteger.valueOf(3200 - findText.length() )).intValue();
-            text = text.substring(0, (3200 * (page - 1)) + location) + findText + text.substring((3200 * (page - 1)) + location + findText.length());
+            int location = encryptedBase95.mod(BigInteger.valueOf(10000)).mod(BigInteger.valueOf(3200 - (findText.length() - 1))).intValue();
+            text = text.substring(0, (3200 * (pageSet - 1)) + location) + findText + text.substring((3200 * (pageSet - 1)) + location + findText.length());
 
             // run text through toBase95(String)
             loadString(1, 6);
@@ -730,8 +730,9 @@ class Screen extends JPanel implements ActionListener, Runnable {
             
             // set page
             loadString(1, 9);
-            currentBook.setPage(page);
+            currentBook.setPage(pageSet);
             updatePage();
+            page.setCaretPosition(currentBook.indexOf(findText) % 3200);
             
             loadString(1, -1);
         };
