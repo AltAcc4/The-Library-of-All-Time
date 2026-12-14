@@ -342,16 +342,16 @@ class Book {
     }
 
     public String read() {
-        String rtrn = "";
+        StringBuilder rtrn = new StringBuilder();
         
         // get text of page (each page has 3200 characters)
         for (int i = 0; i < 40; i++) {
             int pageStart = (page - 1) * 3200;
             int lineStart = i * 80;
-            rtrn += text.substring(pageStart + lineStart, pageStart + lineStart + 80) + (i != 39 ? "\n" : "");
+            rtrn.append(text.substring(pageStart + lineStart, pageStart + lineStart + 80) + (i != 39 ? "\n" : ""));
         }
         
-        return rtrn;
+        return rtrn.toString();
     }
 
     public void flipForward() {
@@ -382,6 +382,9 @@ class Book {
             return -1;
         }
         return (index / 3200) + 1;
+    }
+    public int indexOf(String str) {
+        return text.indexOf(str);
     }
 
     public String text() {
@@ -437,18 +440,18 @@ class CustomButton extends JButton {
     }
 
     public CustomButton(String text, Color base, Color hover) {
+        this(text, 1);
+
         this.base = base;
         this.hover = hover;
-
-        this(text, 1);
     }
 
     public CustomButton(String text, Color base, Color hover, Color top) {
+        this(text, 2);
+
         this.base = base;
         this.hover = hover;
         this.top = top;
-
-        this(text, 2);
     }
 }
 
@@ -466,7 +469,9 @@ class Screen extends JPanel implements ActionListener, Runnable {
     private JScrollPane pane;
     private Book currentBook;
 
-    private CustomButton search, findRand, id;
+    private CustomButton search, id;
+    private CustomButton findRand, findBlank, findBook;
+    private String findText;
 
     private JTextArea shelfI, sectionI, indexI, pageI, findI, idI;
     private JScrollPane shelfPane, sectionPane, indexPane, pagePane, findPane, idPane;
@@ -479,7 +484,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
     private boolean inMenu, inShelf, inID;
     private Font c12, c20;
     public String loadString;
-    private Runnable findAlg, searchAlg, idAlg;
+    private Runnable findAlg, searchAlg, idAlg, findBookAlg;
 
     public Screen(Core core, LibCipher LibCipher) {
         this.setLayout(null);
@@ -496,7 +501,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
         inID = false;
 
         // PAGE
-        page = new JTextArea();
+        page = new JTextArea(0, 80);
         page.setEditable(false);
         page.setFont(c12);
         pane = new JScrollPane(page, JScrollPane.VERTICAL_SCROLLBAR_ALWAYS, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -609,11 +614,6 @@ class Screen extends JPanel implements ActionListener, Runnable {
         search.addActionListener(this);
         this.add(search);
         search.setVisible(true);
-        findRand = new CustomButton("Find (Random)");
-        findRand.setBounds(143, 30, 140, 30);
-        findRand.addActionListener(this);
-        this.add(findRand);
-        findRand.setVisible(false);
         id = new CustomButton("Locate");
         id.setBounds(160, 30, 100, 30);
         id.addActionListener(this);
@@ -636,22 +636,38 @@ class Screen extends JPanel implements ActionListener, Runnable {
         this.add(clear);
         clear.setVisible(false);
 
+        findRand = new CustomButton("Find (Random)");
+        findRand.setBounds(135, 30, 155, 30);
+        findRand.addActionListener(this);
+        this.add(findRand);
+        findRand.setVisible(false);
+        findBlank = new CustomButton("Find (Blank)");
+        findBlank.setBounds(135, 70, 155, 30);
+        findBlank.addActionListener(this);
+        this.add(findBlank);
+        findBlank.setVisible(false);
+        findBook = new CustomButton("Find (In Book)");
+        findBook.setBounds(135, 110, 155, 30);
+        findBook.addActionListener(this);
+        this.add(findBook);
+        findBook.setVisible(false);
+
         // NAVIGATION
         forward = new CustomButton(">");
-        forward.setBounds(155, 30, 60, 30);
+        forward.setBounds(145, 30, 70, 30);
         forward.addActionListener(this);
         this.add(forward);
         back = new CustomButton(">>");
-        back.setBounds(155, 70, 60, 30);
+        back.setBounds(145, 70, 70, 30);
         back.addActionListener(this);
         this.add(back);
 
         backward = new CustomButton("<");
-        backward.setBounds(215, 30, 60, 30);
+        backward.setBounds(215, 30, 70, 30);
         backward.addActionListener(this);
         this.add(backward);
         front = new CustomButton("<<");
-        front.setBounds(215, 70, 60, 30);
+        front.setBounds(215, 70, 70, 30);
         front.addActionListener(this);
         this.add(front);
 
@@ -679,14 +695,13 @@ class Screen extends JPanel implements ActionListener, Runnable {
 
             // check for valid length
             loadString(1, 2);
-            String findITxt = findI.getText();
-            if (findITxt.length() > 3200) {
+            if (findText.length() > 3200) {
                 throw new IllegalArgumentException("Screen.actionPerformed(ActionEvent).findITxt.length() is too large (>3200)");
             }
 
             // get encrypted base-95 of string
             loadString(1, 3);
-            BigInteger encryptedBase95 = LibCipher.encrypt(LibCipher.toBase95(findITxt));
+            BigInteger encryptedBase95 = LibCipher.encrypt(LibCipher.toBase95(findText));
             
             // get text of encrypted base-95 number
             loadString(1, 4);
@@ -694,8 +709,8 @@ class Screen extends JPanel implements ActionListener, Runnable {
 
             // replace text at location with text to find
             loadString(1, 5);
-            int location = encryptedBase95.mod(BigInteger.valueOf(10000)).mod(BigInteger.valueOf(3200 - findITxt.length() )).intValue();
-            text = text.substring(0, (3200 * (page - 1)) + location) + findITxt + text.substring((3200 * (page - 1)) + location + findITxt.length());
+            int location = encryptedBase95.mod(BigInteger.valueOf(10000)).mod(BigInteger.valueOf(3200 - findText.length() )).intValue();
+            text = text.substring(0, (3200 * (page - 1)) + location) + findText + text.substring((3200 * (page - 1)) + location + findText.length());
 
             // run text through toBase95(String)
             loadString(1, 6);
@@ -716,10 +731,9 @@ class Screen extends JPanel implements ActionListener, Runnable {
             // set page
             loadString(1, 9);
             currentBook.setPage(page);
-
             updatePage();
+            
             loadString(1, -1);
-            repaint();
         };
 
         searchAlg = () -> {
@@ -771,10 +785,9 @@ class Screen extends JPanel implements ActionListener, Runnable {
                 page = 410;
             }
             currentBook.setPage(page);
-
             updatePage();
+            
             loadString(2, -1);
-            repaint();
         };
 
         idAlg = () -> {
@@ -825,10 +838,33 @@ class Screen extends JPanel implements ActionListener, Runnable {
                 page = 410;
             }
             currentBook.setPage(page);
-
             updatePage();
+            
             loadString(3, -1);
-            repaint();
+        };
+
+        findBookAlg = () -> {
+            // get index and page of string
+            loadString(4, 1);
+            int index = currentBook.indexOf(findText);
+            if (index == -1) {
+                loadString(4, 0);
+                return;
+            }
+
+            // set page and caret position
+            loadString(4, 2);
+            currentBook.setPage(currentBook.pageOf(findText));
+            updatePage();
+            page.setCaretPosition(index % 3200);
+
+            // set line and char
+            loadString(4, 3);
+            int line = (index % 3200) / 80 + 1;
+            int character = (index % 3200) % 80 + 1;
+            findI.setText("Line: " + line + "    Character: " + character);
+
+            loadString(4, -1);
         };
 
         updatePage();
@@ -897,12 +933,29 @@ class Screen extends JPanel implements ActionListener, Runnable {
         else if (e.getSource() == search) {
             Thread searchThread = new Thread(searchAlg);
             searchThread.start();
-        } else if (e.getSource() == findRand) {
-            Thread findThread = new Thread(findAlg);
-            findThread.start();
         } else if (e.getSource() == id) {
             Thread idThread = new Thread(idAlg);
             idThread.start();
+        }
+
+        else if (e.getSource() == findRand) {
+            findText = findI.getText();  
+            Thread findThread = new Thread(findAlg);
+            findThread.start();
+        } else if (e.getSource() == findBlank) {
+            StringBuilder findTxt = new StringBuilder();
+            findTxt.append(findI.getText());
+            for (int i = findTxt.length(); i < 3200; i++) {
+                findTxt.append(" ");
+            }
+            findText = findTxt.toString();
+
+            Thread findThread = new Thread(findAlg);
+            findThread.start();
+        } else if (e.getSource() == findBook) {
+            findText = findI.getText();
+            Thread findBookThread = new Thread(findBookAlg);
+            findBookThread.start();
         }
 
         else if (e.getSource() == copy) {
@@ -961,6 +1014,8 @@ class Screen extends JPanel implements ActionListener, Runnable {
             findI.setVisible(true);
             findPane.setVisible(true);
             findRand.setVisible(true);
+            findBlank.setVisible(true);
+            findBook.setVisible(true);
 
             repaint();
         }
@@ -1018,12 +1073,15 @@ class Screen extends JPanel implements ActionListener, Runnable {
         pagePane.setVisible(false);
         findPane.setVisible(false);
         idPane.setVisible(false);
-
-        findRand.setVisible(false);
+        
         id.setVisible(false);
         copy.setVisible(false);
         paste.setVisible(false);
         clear.setVisible(false);
+
+        findRand.setVisible(false);
+        findBlank.setVisible(false);
+        findBook.setVisible(false);
         
         page.setVisible(false);
         pane.setVisible(false);
@@ -1082,6 +1140,18 @@ class Screen extends JPanel implements ActionListener, Runnable {
                 loadString = "Getting Location... 3/4";
             } else if (stage == 4) {
                 loadString = "Setting Page... 4/4";
+            } else {
+                loadString = "";
+            }
+        } else if (alg == 4) {
+            if (stage == 0) {
+                loadString = "Text Not In Book... err";
+            } else if (stage == 1) {
+                loadString = "Locating Text... 1/3";
+            } else if (stage == 2) {
+                loadString = "Setting Page... 2/3";
+            } else if (stage == 3) {
+                loadString = "Returning Line and Character... 3/3";
             } else {
                 loadString = "";
             }
