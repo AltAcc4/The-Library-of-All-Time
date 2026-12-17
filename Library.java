@@ -14,6 +14,8 @@ import java.util.Map;
 import java.awt.*;
 import java.awt.event.*;
 import javax.swing.*;
+import javax.swing.text.*;
+import javax.swing.plaf.basic.BasicTextAreaUI;
 
 
 class LibCipher {
@@ -455,7 +457,209 @@ class CustomButton extends JButton {
     }
 }
 
+class FastTextArea extends JTextArea {
+    private int maxColumns = Integer.MAX_VALUE;
 
+    public FastTextArea() {
+        this(0);
+    }
+
+    public FastTextArea(int maxColumns) {
+        super();
+        setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+        setLineWrap(false);
+        setEditable(true);
+
+        if (maxColumns > 0) {
+            this.maxColumns = maxColumns;
+            setColumns(maxColumns);
+            installAutoWrapFilter(maxColumns);
+        }
+    }
+
+    @Override
+    public void setDocument(Document doc) {
+        super.setDocument(doc);
+        if (maxColumns > 0 && maxColumns < Integer.MAX_VALUE && doc instanceof AbstractDocument) {
+            installAutoWrapFilter(maxColumns);
+        }
+    }
+
+    @Override
+    public void updateUI() {
+        setUI(new BasicTextAreaUI() {
+            @Override
+            public View create(Element elem) {
+                return new VirtualizedPlainView(elem);
+            }
+        });
+    }
+
+    private void installAutoWrapFilter(int limit) {
+        ((AbstractDocument) getDocument()).setDocumentFilter(new DocumentFilter() {
+            @Override
+            public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr)
+                    throws BadLocationException {
+                replace(fb, offset, 0, string, attr);
+            }
+
+            @Override
+            public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs) throws BadLocationException {
+                if (text == null || text.isEmpty()) {
+                    super.replace(fb, offset, length, text, attrs);
+                    return;
+                }
+
+                Document doc = fb.getDocument();
+                Element root = doc.getDefaultRootElement();
+
+                int startLine = root.getElementIndex(offset);
+                int endLine = root.getElementIndex(offset + length);
+                int lineStartOffset = root.getElement(startLine).getStartOffset();
+                int lineEndOffset = Math.max(offset + length, root.getElement(endLine).getEndOffset() - 1);
+
+                // get text before and after edit
+                String prefix = doc.getText(lineStartOffset, offset - lineStartOffset);
+                String suffix = doc.getText(offset + length, lineEndOffset - (offset + length));
+
+                // substitute and replace text
+                String combined = prefix + text + suffix;
+                String wrapped = wrapText(combined, limit);
+                super.replace(fb, lineStartOffset, lineEndOffset - lineStartOffset, wrapped, attrs);
+
+                // set carpet position
+                int newCaretPos = lineStartOffset + wrapText(prefix + text, limit).length();
+                setCaretPosition(Math.min(newCaretPos, doc.getLength()));
+            }
+
+            private String wrapText(String input, int maxCols) {
+                StringBuilder out = new StringBuilder(input.length() + (input.length() / maxCols) + 16);
+                int col = 0;
+
+                for (int i = 0; i < input.length(); i++) {
+                    char c = input.charAt(i);
+                    if (c == '\n') {
+                        out.append('\n');
+                        col = 0;
+                    } else if (c == '\r') {
+                        // normalize CRLF to LF
+                        continue;
+                    } else {
+                        if (col >= maxCols) {
+                            out.append('\n');
+                            col = 0;
+                        }
+                        out.append(c);
+                        col++;
+                    }
+                }
+                return out.toString();
+            }
+        });
+    }
+
+    private static class VirtualizedPlainView extends PlainView {
+        private int cachedMaxLineLength = 80;
+
+        public VirtualizedPlainView(Element elem) {
+            super(elem);
+        }
+
+        @Override
+        public void paint(Graphics g, Shape a) {
+            Rectangle alloc = (a instanceof Rectangle) ? (Rectangle) a : a.getBounds();
+            Rectangle clip = g.getClipBounds();
+            if (clip == null) {
+                clip = alloc;
+            }
+
+            JTextComponent host = (JTextComponent) getContainer();
+            FontMetrics fm = host.getFontMetrics(host.getFont());
+            int lineHeight = fm.getHeight();
+            int charWidth = fm.charWidth('m');
+            if (lineHeight <= 0) return;
+
+            // paint background
+            g.setColor(host.getBackground());
+            g.fillRect(clip.x, clip.y, clip.width, clip.height);
+
+            Element root = getElement();
+            int totalLines = root.getElementCount();
+
+            // calculate visible lines
+            int firstLine = Math.max(0, (clip.y - alloc.y) / lineHeight);
+            int lastLine = Math.min(totalLines - 1, (clip.y + clip.height - alloc.y) / lineHeight + 1);
+
+            int selStart = host.getSelectionStart();
+            int selEnd = host.getSelectionEnd();
+            Color selColor = host.getSelectionColor();
+            Color textColor = host.getForeground();
+
+            // draw visible lines
+            for (int i = firstLine; i <= lastLine; i++) {
+                Element lineElem = root.getElement(i);
+                int p0 = lineElem.getStartOffset();
+                int p1 = lineElem.getEndOffset() - 1;
+                if (p1 < p0) p1 = p0;
+
+                int y = alloc.y + (i * lineHeight);
+                int baseline = y + fm.getAscent();
+
+                // draw selection highlight
+                if (selStart < selEnd && selEnd > p0 && selStart <= p1) {
+                    int s0 = Math.max(p0, selStart);
+                    int s1 = Math.min(p1, selEnd);
+                    int x0 = alloc.x + (s0 - p0) * charWidth;
+                    int x1 = alloc.x + (s1 - p0) * charWidth;
+                    if (selEnd > p1) x1 += charWidth;
+
+                    g.setColor(selColor);
+                    g.fillRect(x0, y, Math.max(2, x1 - x0), lineHeight);
+                }
+
+                // draw horizontal slice
+                try {
+                    int lineLen = p1 - p0;
+                    if (lineLen > cachedMaxLineLength) {
+                        cachedMaxLineLength = lineLen;
+                    }
+
+                    int firstCol = Math.max(0, (clip.x - alloc.x) / charWidth);
+                    int lastCol = Math.min(lineLen, (clip.x + clip.width - alloc.x) / charWidth + 2);
+
+                    if (firstCol < lastCol) {
+                        String text = getDocument().getText(p0 + firstCol, lastCol - firstCol);
+                        int drawX = alloc.x + (firstCol * charWidth);
+
+                        g.setColor(textColor);
+                        g.drawString(text, drawX, baseline);
+                    }
+                } catch (BadLocationException e) {}
+            }
+
+            // paint caret
+            Caret caret = host.getCaret();
+            if (caret != null) {
+                caret.paint(g);
+            }
+        }
+
+        @Override
+        public float getPreferredSpan(int axis) {
+            Container c = getContainer();
+            if (c == null) return 100;
+            FontMetrics fm = c.getFontMetrics(c.getFont());
+
+            if (axis == View.Y_AXIS) {
+                return Math.max(fm.getHeight(), getElement().getElementCount() * fm.getHeight());
+            } else {
+                FastTextArea area = (FastTextArea) c;
+                int cols = (area.maxColumns < Integer.MAX_VALUE) ? area.maxColumns : (cachedMaxLineLength + 5);
+                return Math.max(200, (cols + 2) * fm.charWidth('m'));
+            }
+        }
+    }
+}
 
 class Screen extends JPanel implements ActionListener, Runnable {
 
@@ -465,7 +669,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
     private static final int WIDTH = 880;
     private static final int HEIGHT = 500;
 
-    private JTextArea page;
+    private FastTextArea page;
     private JScrollPane pane;
     private Book currentBook;
 
@@ -473,7 +677,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
     private CustomButton findRand, findBlank, findBook;
     private String findText;
 
-    private JTextArea shelfI, sectionI, indexI, pageI, findI, idI;
+    private FastTextArea shelfI, sectionI, indexI, pageI, findI, idI;
     private JScrollPane shelfPane, sectionPane, indexPane, pagePane, findPane, idPane;
     private CustomButton shelfT, sectionT, indexT, pageT, findT, backT, idT;
 
@@ -502,7 +706,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
         inID = false;
 
         // PAGE
-        page = new JTextArea(0, 80);
+        page = new FastTextArea(80);
         page.setEditable(false);
         page.setFont(c12);
         pane = new JScrollPane(page, JScrollPane.VERTICAL_SCROLLBAR_ALWAYS, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -511,7 +715,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
         page.setCaretPosition(0);
 
         // INPUTS
-        shelfI = new JTextArea(0, 80);
+        shelfI = new FastTextArea(80);
         shelfI.setFont(c12);
         shelfI.setLineWrap(true);
         shelfI.setWrapStyleWord(true);
@@ -522,7 +726,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
         shelfI.setVisible(false);
         shelfPane.setVisible(false);
 
-        sectionI = new JTextArea(0, 80);
+        sectionI = new FastTextArea(80);
         sectionI.setFont(c12);
         sectionI.setLineWrap(true);
         sectionI.setWrapStyleWord(true);
@@ -533,7 +737,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
         sectionI.setVisible(false);
         sectionPane.setVisible(false);
 
-        indexI = new JTextArea(0, 80);
+        indexI = new FastTextArea(80);
         indexI.setFont(c12);
         indexI.setLineWrap(true);
         indexI.setWrapStyleWord(true);
@@ -544,7 +748,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
         indexI.setVisible(false);
         indexPane.setVisible(false);
 
-        pageI = new JTextArea(0, 80);
+        pageI = new FastTextArea(80);
         pageI.setFont(c12);
         pageI.setLineWrap(true);
         pageI.setWrapStyleWord(true);
@@ -555,7 +759,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
         pageI.setVisible(false);
         pagePane.setVisible(false);
 
-        findI = new JTextArea(40, 80);
+        findI = new FastTextArea(80);
         findI.setFont(c12);
         findI.setLineWrap(true);
         findI.setWrapStyleWord(true);
@@ -566,7 +770,7 @@ class Screen extends JPanel implements ActionListener, Runnable {
         findI.setVisible(false);
         findPane.setVisible(false);
 
-        idI = new JTextArea(40, 80);
+        idI = new FastTextArea(80);
         idI.setFont(c12);
         idI.setLineWrap(true);
         idI.setWrapStyleWord(true);
@@ -1180,8 +1384,6 @@ class Screen extends JPanel implements ActionListener, Runnable {
         page.setCaretPosition(0);
     }
 }
-
-
 
 public class Library {
     public static void main(String[] args) {
