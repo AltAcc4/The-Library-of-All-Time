@@ -256,9 +256,9 @@ class LibCipher {
 
 class Core {
 
-    private static final BigInteger BOOKS_PER_SECTION = BigInteger.valueOf(100);
-    private static final BigInteger SECTIONS_PER_SHELF = BigInteger.valueOf(128);
-    private static final BigInteger BOOKS_PER_SHELF = BOOKS_PER_SECTION.multiply(SECTIONS_PER_SHELF); // 12800
+    private static final BigInteger BOOKS_PER_SECTION = BigInteger.valueOf(65536);
+    private static final BigInteger SECTIONS_PER_SHELF = BigInteger.valueOf(1048576);
+    private static final BigInteger BOOKS_PER_SHELF = BOOKS_PER_SECTION.multiply(SECTIONS_PER_SHELF); // 68719476736
 
     // calculates unique BigInteger BookID from physical coordinates
     public static BigInteger bookID(BigInteger shelfID, int sectionID, int bookIndexSection) {
@@ -882,10 +882,10 @@ class Screen extends JPanel implements ActionListener, Runnable {
         this.add(pageRand);
 
         // MISC.
-        shelfI.setText("0");
-        sectionI.setText("0");
-        indexI.setText("0");
-        idI.setText("0");
+        shelfI.setText("Maximum: ~ 3.412 * 10^2,594,762");
+        sectionI.setText("Maximum: 1048576");
+        indexI.setText("Maximum: 65536");
+        idI.setText("Maximum: ~ 2.345 * 10^2594774");
 
         // ALGORITHMS
         findAlg = () -> {
